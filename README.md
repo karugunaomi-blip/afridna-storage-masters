@@ -14,11 +14,9 @@ It does
 - DNA -> text: Decodes the DNA back into the original text
 
 Example:
-...
 Original: Naomi
 DNA: CATGCGACCGTTCGTCCGGC
 Decoded: Naomi
-...
 
 Try it:
 1. Open 'encode.py' in Pycharm
