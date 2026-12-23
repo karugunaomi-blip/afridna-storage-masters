@@ -23,3 +23,6 @@ Try it:
 2. Change 'word = Naomi to your name
 3. Press RUN
 
+
+Day 3: Error correction without homopolymers
+
