@@ -1,78 +1,115 @@
+# Day 3: Error correction WITHOUT homopolymers
+
+BASES = ['A', 'C', 'G', 'T']
+
 def text_to_dna(text):
-    mapping = {'00': 'A', '01': 'C', '10': 'G', '11': 'T'}
-    binary = ''.join(format(ord(c), '08b') for c in text)
-    dna = ''.join(mapping[binary[i:i+2]] for i in range(0, len(binary), 2))
+    """Text -> DNA, simple 2 bits per base"""
+    dna = ""
+    for char in text:
+        bits = format(ord(char), '08b')
+        for i in range(0, 8, 2):
+            pair = bits[i:i+2]
+            dna += BASES[int(pair, 2)]
     return dna
 
-word = "Naomi"
-dna = text_to_dna(word)
-print("Original:", word)
-print("DNA:", dna)
-
 def dna_to_text(dna):
-    reverse = {'A': '00', 'C': '01', 'G': '10', 'T': '11'}
-    binary = ''.join(reverse[c] for c in dna)
-    text = ''.join(chr(int(binary[i:i+8], 2)) for i in range(0, len(binary), 8))
+    """DNA ->Text"""
+    text = ""
+    for i in range(0, len(dna), 4):
+        chunk = dna[i:i+4]
+        if len(chunk) <4:
+            break
+        bits = ""
+        for base in chunk:
+            bits += format(BASES.index(base), '02b')
+        text += chr(int(bits, 2))
     return text
 
-print("Decoded:", dna_to_text(dna))
+def shift_base(base, shift):
+    """Shift base forward: A->C->G->T"""
+    return BASES[(BASES.index(base) + shift) % 4]
 
-# Day 2- DNA Storage with Error Correction
+def unshift_base(base, shift):
+    """Reverse the shift"""
+    return BASES[(BASES.index(base) - shift) % 4]
 
-def text_to_dna(text):
-    binary = ''.join(format(ord(c), '08b') for c in text)
-    mapping = {'00': 'A', '01': 'C', '10': 'G', '11': 'T'}
-    return ''.join(mapping[binary[i:i+2]] for i in range(0, len(binary), 2))
+def encode_with_correction(dna):
+    """
+    For each base, emit 3 bases with different shifts.
+    Example: A -> A (shift 0) + C (shift 1) + G (shift 2) = ACG
+    No two neighbours are ever the same!
+    """
+    encoded = ""
+    for base in dna:
+        encoded += shift_base(base, 0)
+        encoded += shift_base(base, 1)
+        encoded += shift_base(base, 2)
+    return encoded
 
-def dna_to_text(dna):
-    reverse = {'A': '00', 'C': '01', 'G': '10', 'T': '11'}
-    binary = ''.join(reverse[base] for base in dna)
-    return ''.join(chr(int(binary[i:i+8], 2)) for i in range(0, len(binary), 8))
+def correct_errors(encoded):
+    """Majority vote after un-shifting each copy"""
+    fixed = ""
+    for i in range(0, len(encoded), 3):
+        triple = encoded[i:i+3]
+        if len(triple) < 3:
+            break
+        # Un-shift each copy back to original
+        votes = [
+            unshift_base(triple[0], 0),
+            unshift_base(triple[1], 1),
+            unshift_base(triple[2], 2),
+        ]
+        # Majority vote
+        fixed += max(set(votes), key=votes.count)
+    return fixed
 
-def gc_content(dna):
-    gc = dna.count('G') + dna.count('C')
-    return (gc / len(dna)) * 100
+def check_homopolymers(dna):
+    """Return True if NO homopolymers (no AA, CC, GG, TT)"""
+    for i in range(len(dna)-1):
+        if dna[i] == dna[i+1]:
+            return False, f"Homopolymer found: {dna[i]}{dna[i+1]} at position {i}"
+    return True, "No homopolymers - perfect!"
 
-def has_homopolymer(dna, max_run=3):
-    count = 1
-    for i in range(1, len(dna)):
-        if dna[i] == dna[i-1]:
-            count += 1
-            if count > max_run:
-                return True
-        else:
-            count = 1
-    return False
-
-def add_error_correction(dna):
-    # Repeat each base 3 times: A -> AAA
-    return ''.join(base * 3 for base in dna)
-
-def correct_errors(dna):
-    #Majority vote every 3 bases: AAT -> A
-    corrected = ""
-    for i in range(0, len(dna), 3):
-        chunk = dna[i:i+3]
-        corrected += max(set(chunk), key=chunk.count)
-    return corrected
+def check_gc(dna):
+    gc = (dna.count('G') + dna.count('C')) / len(dna) * 100
+    return gc
 
 # --- TEST ---
-original = "Naomi"
-dna = text_to_dna(original)
-safe_dna = add_error_correction(dna)
+if __name__ == "__main__":
+    original = "Naomi"
+    dna = text_to_dna(original)
+print(f"original DNA: {dna}")
 
-print(f"Original: {original}")
-print(f"DNA: {dna}")
-print(f"GC Content: {gc_content(dna):.1f}")
-print(f"Has Homopolymer: {has_homopolymer(dna)}")
-print(f"With Error Correction: {safe_dna}")
+encoded = encode_with_correction(dna)
+print(f"Encoded (with correction): {encoded}")
+print(f"Length: {len(encoded)} bases")
 
-# Simulate 1 error: change one base
-corrupted = safe_dna[:5] + 'A' + safe_dna[6:]
-print(f"Corrupted: {corrupted}")
+ok, msg = check_homopolymers(encoded)
+print(f"Homopolymer check: {msg}")
+print(f"GC content: {check_gc(encoded):.1f}%")
+
+# Simulate 1 error: corrupt position 5
+corrupted = list(encoded)
+pos = 5
+old = corrupted[pos]
+corrupted[pos] = 'A' if old != 'A' else 'C'
+corrupted = "".join(corrupted)
+print(f"\nCorrupted at pos {pos}: {corrupted}")
+
 fixed = correct_errors(corrupted)
 print(f"Fixed: {fixed}")
 print(f"Decoded: {dna_to_text(fixed)}")
+
+if dna_to_text(fixed) == original:
+    print("SUCCESS! Error corrected, no homopolymers")
+else:
+    print("Failed - still has errors")
+
+
+
+
+
+
 
 
 
